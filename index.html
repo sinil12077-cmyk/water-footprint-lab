@@ -115,6 +115,31 @@
         </form>
         <details class="disclosure"><summary>공시 소비량 확인</summary><p><strong id="reported-consumption">16,566</strong>천 m³/년 · 수자원 공시의 ‘국내’ 행, ‘2025’ 열</p></details>
       </section>
+      <section class="card scenario-compare" aria-labelledby="scenario-title">
+        <div class="balance-heading">
+          <div>
+            <h2 id="scenario-title">시나리오별 일일 물 소비 비교</h2>
+            <p class="subtext">직접 소비 D와 전력 간접 소비 I의 누적 비교 · m³/일</p>
+          </div>
+        </div>
+        <p id="scenario-load" role="status" class="notice">시나리오 자료를 불러오는 중입니다.</p>
+        <div class="table-wrap">
+          <table class="scenario-table">
+            <thead>
+              <tr>
+                <th scope="col">시나리오</th>
+                <th scope="col">D (m³/일)</th>
+                <th scope="col">E (kWh/일)</th>
+                <th scope="col">c (L/kWh)</th>
+                <th scope="col">I (m³/일)</th>
+                <th scope="col">T (m³/일)</th>
+              </tr>
+            </thead>
+            <tbody id="scenario-tbody"></tbody>
+          </table>
+        </div>
+        <div id="scenario-chart" class="scenario-chart" aria-label="시나리오별 D·I 누적 막대그래프"></div>
+      </section>
     </section>
   </main>
 </body>
