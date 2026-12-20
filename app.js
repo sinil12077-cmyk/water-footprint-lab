@@ -208,4 +208,101 @@ byId("mass").addEventListener("input", showFood);
 byId("product-select").addEventListener("change", showProduct);
 byId("quantity").addEventListener("input", showProduct);
 loadFoods();
+const scenarioColumns = ["scenario", "direct_m3_day", "power_kwh_day", "water_l_kwh"];
+
+function parseScenarioNumber(raw, label, { allowZero = true } = {}) {
+  const text = String(raw ?? "").trim();
+  if (text === "") throw new Error(`${label} 값이 비어 있습니다.`);
+  const num = Number(text);
+  if (!Number.isFinite(num) || num < 0 || (!allowZero && num === 0)) {
+    throw new Error(`${label} 값이 올바르지 않습니다 (${text}).`);
+  }
+  return num;
+}
+
+function renderScenarioChart(rows) {
+  const chart = byId("scenario-chart");
+  if (!chart) return;
+  const maxTotal = Math.max(...rows.map(r => r.total), 1);
+  const items = rows.map(row => {
+    const dPct = (row.direct / maxTotal) * 100;
+    const iPct = (row.indirect / maxTotal) * 100;
+    const wrap = document.createElement("div");
+    wrap.className = "bar-row";
+
+    const label = document.createElement("span");
+    label.className = "bar-label";
+    label.textContent = row.scenario;
+
+    const track = document.createElement("div");
+    track.className = "bar-track";
+    track.title = `D: ${precise.format(row.direct)}, I: ${precise.format(row.indirect)}, T: ${precise.format(row.total)} m³/일`;
+
+    const dSeg = document.createElement("i");
+    dSeg.className = "bar-direct";
+    dSeg.style.width = `${dPct}%`;
+
+    const iSeg = document.createElement("i");
+    iSeg.className = "bar-indirect";
+    iSeg.style.width = `${iPct}%`;
+
+    const value = document.createElement("span");
+    value.className = "bar-value";
+    value.textContent = `${precise.format(row.total)} m³/일`;
+
+    track.append(dSeg, iSeg);
+    wrap.append(label, track, value);
+    return wrap;
+  });
+  chart.replaceChildren(...items);
+}
+
+async function loadScenarios() {
+  const loadEl = byId("scenario-load");
+  const tbody = byId("scenario-tbody");
+  if (!loadEl || !tbody) return;
+  try {
+    const raw = await readTable("./data/scenarios.csv", scenarioColumns);
+    if (!raw.length) throw new Error("시나리오 행이 없습니다.");
+    const rows = raw.map((row, idx) => {
+      const name = String(row["scenario"] ?? "").trim();
+      if (!name) throw new Error(`${idx + 1}번째 행의 scenario 이름이 비어 있습니다.`);
+      const direct = parseScenarioNumber(row["direct_m3_day"], `${name} direct_m3_day`);
+      const power = parseScenarioNumber(row["power_kwh_day"], `${name} power_kwh_day`);
+      const coeff = parseScenarioNumber(row["water_l_kwh"], `${name} water_l_kwh`);
+      const indirect = (power * coeff) / 1000;
+      const total = direct + indirect;
+      return { scenario: name, direct, power, coeff, indirect, total };
+    });
+
+    const trs = rows.map(row => {
+      const tr = document.createElement("tr");
+      const cells = [
+        row.scenario,
+        precise.format(row.direct),
+        precise.format(row.power),
+        precise.format(row.coeff),
+        precise.format(row.indirect),
+        precise.format(row.total),
+      ];
+      cells.forEach((text, i) => {
+        const cell = document.createElement(i === 0 ? "th" : "td");
+        if (i === 0) cell.scope = "row";
+        cell.textContent = text;
+        tr.appendChild(cell);
+      });
+      return tr;
+    });
+    tbody.replaceChildren(...trs);
+    renderScenarioChart(rows);
+    loadEl.hidden = true;
+  } catch (error) {
+    tbody.replaceChildren();
+    byId("scenario-chart")?.replaceChildren();
+    loadEl.hidden = false;
+    loadEl.textContent = "시나리오 CSV 오류: " + error.message;
+  }
+}
+
+loadScenarios();
 loadProducts();
