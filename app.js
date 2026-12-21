@@ -209,3 +209,121 @@ byId("product-select").addEventListener("change", showProduct);
 byId("quantity").addEventListener("input", showProduct);
 loadFoods();
 loadProducts();
+
+async function loadScenarios() {
+  const columns = [
+    "scenario",
+    "direct_m3_day",
+    "power_kwh_day",
+    "water_l_kwh"
+  ];
+
+  try {
+    const rows = await readTable("./data/scenarios.csv", columns);
+
+    const results = rows.map(row => {
+      const D = coefficient(row.direct_m3_day, "직접 소비량");
+      const E = coefficient(row.power_kwh_day, "구매 전력량");
+      const c = coefficient(row.water_l_kwh, "전력 물 소비계수");
+
+      if ([D, E, c].includes(null)) {
+        throw new Error(row.scenario + ": 빈칸을 입력할 수 없습니다.");
+      }
+
+      const I = E * c / 1000;
+      const T = D + I;
+
+      if (!Number.isFinite(I) || !Number.isFinite(T)) {
+        throw new Error("계산 가능한 범위를 초과했습니다.");
+      }
+
+      return { name: row.scenario, D, I, T };
+    });
+
+    const tbody = byId("scenario-body");
+    tbody.replaceChildren();
+
+    results.forEach(row => {
+      const tr = document.createElement("tr");
+
+      [row.name, row.D, row.I, row.T].forEach(value => {
+        const td = document.createElement("td");
+        td.textContent = value;
+        tr.appendChild(td);
+      });
+
+      tbody.appendChild(tr);
+    });
+    drawScenarioChart(results);
+    put("scenario-error", "");
+
+  } catch (error) {
+    byId("scenario-body").replaceChildren();
+    byId("scenario-chart").replaceChildren();
+    put("scenario-error", "입력 오류: " + error.message);
+  }
+}
+
+loadScenarios();
+
+function drawScenarioChart(results) {
+  const chart = byId("scenario-chart");
+  chart.replaceChildren();
+
+  const max = Math.max(1, ...results.map(row => row.T));
+
+  const axis = document.createElement("div");
+  axis.className = "scenario-axis";
+
+  for (let i = 5; i >= 0; i--) {
+    const tick = document.createElement("span");
+    tick.textContent = precise.format(max * i / 5);
+    axis.appendChild(tick);
+  }
+
+  const bars = document.createElement("div");
+  bars.className = "scenario-bars";
+
+  results.forEach(row => {
+    const column = document.createElement("div");
+    column.className = "scenario-column";
+
+    const bar = document.createElement("div");
+    bar.className = "scenario-bar";
+
+    const direct = document.createElement("div");
+    direct.className = "scenario-direct";
+    direct.style.height = (row.D / max * 100) + "%";
+    direct.title = "직접 소비: " + row.D;
+
+    const indirect = document.createElement("div");
+    indirect.className = "scenario-indirect";
+    indirect.style.height = (row.I / max * 100) + "%";
+    indirect.title = "간접 소비: " + row.I;
+
+    bar.append(direct, indirect);
+
+    const label = document.createElement("div");
+    label.className = "scenario-label";
+    label.textContent = row.name;
+
+    column.append(bar, label);
+    bars.appendChild(column);
+  });
+
+  const unit = document.createElement("p");
+  unit.textContent = "담수 소비량 (m³/일)";
+
+  const plot = document.createElement("div");
+  plot.className = "scenario-plot";
+  plot.append(axis, bars);
+
+  const legend = document.createElement("div");
+  legend.className = "scenario-legend";
+  legend.innerHTML = `
+    <span><i class="scenario-direct"></i>직접 소비</span>
+    <span><i class="scenario-indirect"></i>전력 간접 소비</span>
+  `;
+
+  chart.append(unit, plot, legend);
+}
